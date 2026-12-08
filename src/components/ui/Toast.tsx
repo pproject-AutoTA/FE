@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <ToastCard key={t.id} kind={t.kind}>
               <Icon size={24} strokeWidth={2} aria-hidden />
-              {t.message}
+              <span className="whitespace-pre-line">{t.message}</span>
             </ToastCard>
           );
         })}

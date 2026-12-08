@@ -43,7 +43,7 @@ export function Sidebar({
 }: SidebarProps) {
   return (
     <aside
-      className={`sticky top-0 box-border flex h-screen flex-col  bg-navy-900 px-[22px] pt-[42px] text-white ${responsive ? "overflow-y-auto max-[1000px]:static max-[1000px]:h-auto" : ""}`}
+      className={`sticky top-0 box-border flex h-screen flex-col  bg-navy-900 px-[22px] pt-[42px] text-white overflow-y-auto ${responsive ? "max-[1000px]:static max-[1000px]:h-auto" : ""}`}
     >
       <Logo responsive={responsive} />
       <div className="mt-10 flex items-center gap-4 rounded-xl border border-white/8 bg-white/7 px-5 py-[18px]">
