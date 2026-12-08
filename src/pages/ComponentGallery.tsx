@@ -427,7 +427,7 @@ export function ComponentGallery() {
         <Group title="Domain (채점 서비스 전용)" />
 
         <Section title="CodeEditor (macOS 창 + FLAG 줄 강조)" span={2}>
-          <CodeEditor value={code} onChange={setCode} flagLines={[5]} minLines={12} />
+          <CodeEditor value={code} onChange={setCode} flagLines={[5]} minLines={12} blockExternalPaste />
         </Section>
 
         <Section title="CodeBlock (읽기 전용)">

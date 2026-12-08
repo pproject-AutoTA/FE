@@ -8,6 +8,7 @@ export interface ListRowProps {
   subtitle?: string;
   trailing?: ReactNode;
   preserveTrailingWidth?: boolean;
+  keyboardNavigation?: boolean;
   onClick?: () => void;
   /** 목록에서 지금 보고 있는 줄 */
   selected?: boolean;
@@ -15,7 +16,7 @@ export interface ListRowProps {
 
 const row = "flex items-center gap-5 border-b border-border bg-surface px-[30px] py-[22px] last:border-b-0";
 
-export function ListRow({ leading, title, subtitle, trailing, preserveTrailingWidth, onClick, selected }: ListRowProps) {
+export function ListRow({ leading, title, subtitle, trailing, preserveTrailingWidth, keyboardNavigation, onClick, selected }: ListRowProps) {
   const body = (
     <>
       {leading}
@@ -32,7 +33,7 @@ export function ListRow({ leading, title, subtitle, trailing, preserveTrailingWi
     </>
   );
   return onClick ? (
-    <div className={`${row} cursor-pointer hover:bg-[#F9FBFF]${selected ? " bg-blue-50 shadow-[inset_4px_0_0_var(--color-blue-600)]" : ""}`} role="button" tabIndex={0} aria-pressed={selected} onClick={onClick} onKeyDown={(e) => e.key === "Enter" && onClick()}>{body}</div>
+    <div className={`${row} cursor-pointer hover:bg-[#F9FBFF]${selected ? " bg-blue-50 shadow-[inset_4px_0_0_var(--color-blue-600)]" : ""}`} role="button" tabIndex={0} aria-pressed={selected} onClick={onClick} onKeyDown={(e) => { if (e.key === "Enter" || (keyboardNavigation && e.key === " ")) { if (e.key === " ") e.preventDefault(); onClick(); } }}>{body}</div>
   ) : (
     <div className={row}>{body}</div>
   );

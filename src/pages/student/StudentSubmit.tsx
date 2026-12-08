@@ -93,6 +93,10 @@ function SubmitView({
   /** 마감 전이고, 아직 안 냈거나(NONE) 재제출이 되는 문제면 코드를 수정·제출할 수 있다 */
   const editable =
     !problem.closed && (problem.status === "NONE" || problem.canResubmit);
+  /** 문제 영역의 복사·잘라내기·우클릭 메뉴·끌기를 막는다 */
+  const blockProblemCopy = (e: { preventDefault: () => void }) => {
+    e.preventDefault();
+  };
   /** 이미 낸 적이 있는데 다시 내는 경우 */
   const isResubmit = editable && problem.status !== "NONE";
 
@@ -233,6 +237,14 @@ function SubmitView({
       </Banner>
 
       <div className="grid grid-cols-[5fr_7fr] items-start gap-[22px]">
+        {/* 문제 영역: 문제 설명과 예제 입출력을 복사하지 못하게 한다 (제출할 수 있는 동안) */}
+        <div
+          className={editable ? "select-none" : undefined}
+          onCopy={editable ? blockProblemCopy : undefined}
+          onCut={editable ? blockProblemCopy : undefined}
+          onContextMenu={editable ? blockProblemCopy : undefined}
+          onDragStart={editable ? blockProblemCopy : undefined}
+        >
         {/* 문제 / 제출 현황 */}
         <Card>
           <Tabs
@@ -323,11 +335,16 @@ function SubmitView({
             </div>
           )}
         </Card>
+        </div>
 
         {/* 코드 편집기 */}
         <CodeEditor
           value={code}
           readOnly={!editable}
+          blockExternalPaste
+          onPasteBlocked={() =>
+            toast("error", "다른 곳에서 복사한 글은 붙여넣을 수 없어요. 편집기 안에서 복사한 글은 붙여넣을 수 있어요.")
+          }
           onChange={(v) => {
             setCode(v);
             setSaved(false);
