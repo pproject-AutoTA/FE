@@ -4,6 +4,7 @@ import { Bell, Search } from "lucide-react";
 /* ---------- Topbar ---------- */
 export interface TopbarProps {
   responsive?: boolean;
+  hideNotifications?: boolean;
   user: { name: string; sub: string };
   hasUnread?: boolean;
   searchPlaceholder?: string;
@@ -17,6 +18,7 @@ export interface TopbarProps {
 export function Topbar({
   user,
   responsive,
+  hideNotifications,
   hasUnread,
   searchPlaceholder = "문제, 학생 또는 제출 ID 검색",
   onSearch,
@@ -29,7 +31,7 @@ export function Topbar({
       onKeyDown={
         responsive
           ? (event) => {
-              if (event.key === "Escape" && bellOpen) onBellClick?.();
+              if (event.key === "Escape" && !hideNotifications && bellOpen) onBellClick?.();
             }
           : undefined
       }
@@ -47,7 +49,7 @@ export function Topbar({
         />
       </label>
       <div className={`flex items-center gap-[26px] ${responsive ? "max-[1000px]:gap-2" : ""}`}>
-        <button
+        {!hideNotifications && <button
           type="button"
           className="relative inline-flex cursor-pointer rounded-full border-0 bg-transparent p-1.5 text-fg-body hover:bg-neutral-bg"
           aria-label={hasUnread ? "읽지 않은 알림 있음" : "알림"}
@@ -58,7 +60,7 @@ export function Topbar({
           {hasUnread && (
             <i className="absolute top-1 right-[5px] box-border size-2.5 rounded-full border-2 border-white bg-[#EF4444]" />
           )}
-        </button>
+        </button>}
         <div
           className={`border-l border-border pl-[26px] ${responsive ? "max-[1000px]:pl-2" : ""}`}
         >
@@ -66,7 +68,7 @@ export function Topbar({
           <span className="block text-sm leading-5 text-fg-secondary">{user.sub}</span>
         </div>
       </div>
-      {bellOpen && popover && (
+      {!hideNotifications && bellOpen && popover && (
         <div
           className={`absolute top-[92px] right-12 z-40 ${responsive ? "max-[1000px]:right-4 max-[1000px]:left-4" : ""}`}
         >

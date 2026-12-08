@@ -12,12 +12,13 @@ export interface ModalProps {
   /** 하단 오른쪽 버튼 영역 (Button 들) */
   footer?: ReactNode;
   size?: "md" | "lg";
+  role?: "dialog" | "alertdialog";
   children: ReactNode;
 }
 
 const SIZE = { md: "w-[560px]", lg: "w-[760px]" } as const;
 
-export function Modal({ open, title, description, onClose, footer, size = "md", children }: ModalProps) {
+export function Modal({ open, title, description, onClose, footer, size = "md", role = "dialog", children }: ModalProps) {
   const titleId = useId();
   useEffect(() => {
     if (!open) return;
@@ -29,7 +30,7 @@ export function Modal({ open, title, description, onClose, footer, size = "md", 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(17,24,39,.5)] p-4" onMouseDown={onClose}>
       <div
-        role="dialog" aria-modal="true" aria-labelledby={titleId}
+        role={role} aria-modal="true" aria-labelledby={titleId}
         className={`box-border max-h-[calc(100vh-32px)] max-w-full overflow-auto rounded-modal bg-surface p-9 shadow-lg ${SIZE[size]}`}
         onMouseDown={(e) => e.stopPropagation()}
       >

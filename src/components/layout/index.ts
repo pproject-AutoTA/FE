@@ -3,6 +3,7 @@ export * from "./AuthLayout";
 export * from "./Logo";
 export * from "./NavItem";
 export * from "./PageHeader";
+export * from "./ProfessorSidebar";
 export * from "./ProtectedRoute";
 export * from "./Sidebar";
 export * from "./SidebarHelpCard";

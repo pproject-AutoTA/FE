@@ -1,9 +1,10 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { linkButton } from "./classes";
 
 /* ============ Button ============ */
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "link";
   /** sm 42 · md 56 · lg 64 (로그인 같은 주요 버튼) */
   size?: "sm" | "md" | "lg";
   loading?: boolean;
@@ -25,7 +26,7 @@ export function Button({ variant = "primary", size = "md", loading, icon, childr
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`inline-flex cursor-pointer items-center justify-center gap-2.5 border leading-none font-bold transition-[background-color,box-shadow] duration-[120ms] focus-visible:shadow-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${SIZE[size]} ${tone}`}
+      className={variant === "link" ? (rest.className ?? linkButton) : `inline-flex cursor-pointer items-center justify-center gap-2.5 border leading-none font-bold transition-[background-color,box-shadow] duration-[120ms] focus-visible:shadow-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${SIZE[size]} ${tone}`}
     >
       {loading ? <Loader2 size={18} className="animate-spin" aria-hidden /> : icon}
       {children}
