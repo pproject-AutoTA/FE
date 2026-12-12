@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { errorMessage } from "../../api/client";
+import { ROUTES } from "../../routes";
 import { Badge, Button, Card, EmptyState, ErrorMessage, PageHeader, Select } from "../../components";
+import { ProfessorTestcases } from "./GradingReviewView";
 import type { AssignmentView } from "./professorAssignments";
 import {
   fetchProfessorProblemDetails,
@@ -86,6 +88,13 @@ export function ClassAssignmentDetails({
   const error = result && "error" in result ? result.error : undefined;
   const details = result && "data" in result ? result.data : undefined;
   const problem = details;
+  const reviewPath = assignment?.classId
+    ? ROUTES.professorReview + "?" + new URLSearchParams({
+        course: assignment.classId,
+        assignmentId: String(assignment.id),
+        ...(selectedProblem && { problem: String(selectedProblem.id) }),
+      })
+    : undefined;
 
   return (
     <>
@@ -103,6 +112,11 @@ export function ClassAssignmentDetails({
             >
               과제 목록
             </Button>
+            {reviewPath && (
+              <Button variant="secondary" size="sm" onClick={() => navigate(reviewPath)}>
+                채점 검토
+              </Button>
+            )}
             {problemRegistrationPath && (
               <Button size="sm" onClick={() => navigate(problemRegistrationPath)}>
                 문제 등록
@@ -163,41 +177,7 @@ export function ClassAssignmentDetails({
               <Fact label="문제 상태" value={ASSIGNMENT_STATUS_LABEL[assignment.status]} />
             </dl>
           </Card>
-          <Card
-            title="테스트케이스"
-            action={<Badge tone="info">{problem.testcases.length}개</Badge>}
-          >
-            {problem.testcases.length > 0 ? (
-              <ul className="m-0 grid list-none gap-4 p-0">
-                {problem.testcases.map((testCase) => (
-                  <li key={testCase.no} className="rounded-xl border border-border p-5">
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                      <strong className="text-base leading-6">케이스 {testCase.no}</strong>
-                      <Badge tone={testCase.isPublic ? "success" : "neutral"}>
-                        {testCase.isPublic ? "공개" : "비공개"}
-                      </Badge>
-                    </div>
-                    <dl className="m-0 grid min-w-0 grid-cols-2 gap-4">
-                      <div className="min-w-0">
-                        <dt className="text-sm leading-5 text-fg-secondary">입력값</dt>
-                        <dd className="m-0 mt-1.5 overflow-auto rounded-lg bg-bg p-3 font-mono text-[15px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {testCase.input || "—"}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-sm leading-5 text-fg-secondary">기대 출력값</dt>
-                        <dd className="m-0 mt-1.5 overflow-auto rounded-lg bg-bg p-3 font-mono text-[15px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {testCase.expectedOutput || "—"}
-                        </dd>
-                      </div>
-                    </dl>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState title="등록된 테스트케이스가 없어요" />
-            )}
-          </Card>
+          <ProfessorTestcases testcases={problem.testcases} />
         </>
       ) : (
         <Card>
