@@ -6,25 +6,30 @@ import { fieldHelp, fieldLabel, inputWrap } from "./classes";
 /* ============ Select ============
    브라우저 기본 <select> 대신 직접 만든 드롭다운(listbox).
    키보드: ↑ ↓ 이동 · Enter/Space 선택 · Esc 닫기 · Home/End 처음/끝 */
-export interface SelectProps<V extends string> {
+export type SelectProps<V extends string> = {
   label: string;
   value: V;
-  onChange: (v: V) => void;
   options: { value: V; label: string }[];
   help?: string;
   error?: string;
-}
+} & (
+  | { disabled?: boolean; onChange: (value: V) => void }
+  | { disabled: true; onChange?: never }
+);
+
 export function Select<V extends string>({
   label,
   value,
   onChange,
   options,
+  disabled = false,
   help,
   error,
 }: SelectProps<V>) {
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [expanded, setOpen] = useState(false);
+  const open = expanded && !disabled;
   const selectedIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value),
@@ -33,20 +38,23 @@ export function Select<V extends string>({
 
   // 바깥을 누르면 닫기
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (expanded) setOpen(false);
+      return;
+    }
     const onDown = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  }, [expanded, open]);
 
   const openMenu = () => {
     setActive(selectedIndex);
     setOpen(true);
   };
   const choose = (i: number) => {
-    onChange(options[i].value);
+    onChange?.(options[i].value);
     setOpen(false);
   };
 
@@ -99,13 +107,14 @@ export function Select<V extends string>({
         <button
           id={id}
           type="button"
+          disabled={disabled}
           role="combobox"
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={`${id}-list`}
           aria-activedescendant={open ? `${id}-opt-${active}` : undefined}
           aria-invalid={!!error}
-          className={`${inputWrap(!!error)} w-full cursor-pointer text-left ${open && !error ? "border-blue-600 shadow-ring" : ""}`}
+          className={`${inputWrap(!!error)} w-full cursor-pointer text-left disabled:cursor-not-allowed disabled:opacity-50 ${open && !error ? "border-blue-600 shadow-ring" : ""}`}
           onClick={() => (open ? setOpen(false) : openMenu())}
           onKeyDown={onKeyDown}
         >
