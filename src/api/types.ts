@@ -76,6 +76,10 @@ export interface ProblemDetailData {
   activityLogged?: boolean;
   testcases: { no: number; input: string; expectedOutput: string }[];
   totalTestcaseCount: number;
+  /** 채점 방식. 서버 pytest 배포 전에는 내려오지 않을 수 있고, 없으면 STDIO로 본다 */
+  judgeMode?: ProblemJudgeMode;
+  /** PYTEST 문제의 공개 테스트 파일 내용. STDIO면 null이거나 없다 */
+  publicTestCode?: string | null;
 }
 
 /** 내 제출 목록의 한 항목 (최신순) */
@@ -97,9 +101,13 @@ export interface TestcaseResult {
   isPublic: boolean;
   verdict: ApiVerdict;
   timeMs: number | null;
-  input: string;
-  expectedOutput: string;
-  actualOutput: string;
+  /** PYTEST 방식의 테스트 함수 이름. STDIO면 없다 */
+  name?: string | null;
+  /** PYTEST 방식이면 input·expectedOutput은 null이다 */
+  input: string | null;
+  expectedOutput: string | null;
+  /** STDIO는 실제 출력, PYTEST는 실패 메시지(통과하면 빈 문자열) */
+  actualOutput: string | null;
 }
 
 /** 제출 상세. 채점 완료 전에는 verdict·시간·메모리가 null, testcases는 빈 배열 */
@@ -114,6 +122,8 @@ export interface SubmissionDetailData {
   executionTimeMs: number | null;
   memoryKb: number | null;
   testcases: TestcaseResult[];
+  /** 채점 방식. 서버 pytest 배포 전에는 없을 수 있다 */
+  judgeMode?: ProblemJudgeMode;
   /** 마감 전에만 값이 있다 (마감 후에는 testcases에 포함되어 null) */
   hiddenPassed: number | null;
   hiddenTotal: number | null;
@@ -178,8 +188,10 @@ export interface AssignmentProblem {
   id: number;
   title: string;
   resubmitAllowed: boolean;
-  /** 공개 + 비공개 케이스 합계 */
+  /** 공개 + 비공개 케이스 합계 (PYTEST는 테스트 함수 개수) */
   testcaseCount: number;
+  /** 채점 방식. 서버 pytest 배포 전에는 없을 수 있다 */
+  judgeMode?: ProblemJudgeMode;
   /** 교수만 값, 학생은 null */
   submittedStudentCount: number | null;
   mySubmission: MySubmissionBrief | null;

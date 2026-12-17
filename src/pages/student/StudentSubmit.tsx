@@ -16,6 +16,7 @@ import {
   CodeEditor,
   ConfirmModal,
   EmptyState,
+  CodeBlock,
   MetaStats,
   SampleIO,
   Skeleton,
@@ -235,6 +236,8 @@ function SubmitView({
   const tracker = useActivityTracker();
   /** 제출 전 코드 실행 (SUB-08). 제출 이력·성적에 남지 않는다 */
   const codeRun = useCodeRun(problem.id);
+  /** pytest 방식 문제: 서버가 코드 실행(Run)을 지원하지 않고(RUN-003), 입출력 예시 대신 공개 테스트 파일을 보여 준다 */
+  const isPytest = problem.judgeMode === "PYTEST";
 
   const userId = getUser()?.id ?? null;
   /** 이력 조회에 실패하면 이미 제출했는지 알 수 없다 */
@@ -538,29 +541,45 @@ function SubmitView({
               </section>
 
               <section>
-                <h3 className={heading}>입력 형식</h3>
+                <h3 className={heading}>{isPytest ? "함수 인자" : "입력 형식"}</h3>
                 <p className={body}>
                   <Rich text={problem.inputFormat} />
                 </p>
               </section>
 
               <section>
-                <h3 className={heading}>출력 형식</h3>
+                <h3 className={heading}>{isPytest ? "반환값" : "출력 형식"}</h3>
                 <p
-                  className={`${body} ${problem.testcases.length ? "mb-5" : ""}`}
+                  className={`${body} ${!isPytest && problem.testcases.length ? "mb-5" : ""}`}
                 >
                   <Rich text={problem.outputFormat} />
                 </p>
-                <div className="grid gap-4">
-                  {problem.testcases.map((t) => (
-                    <SampleIO
-                      key={t.no}
-                      input={t.input}
-                      output={t.expectedOutput}
-                    />
-                  ))}
-                </div>
+                {!isPytest && (
+                  <div className="grid gap-4">
+                    {problem.testcases.map((t) => (
+                      <SampleIO
+                        key={t.no}
+                        input={t.input}
+                        output={t.expectedOutput}
+                      />
+                    ))}
+                  </div>
+                )}
               </section>
+
+              {isPytest && (
+                <section>
+                  <h3 className={heading}>공개 테스트 코드</h3>
+                  <p className={`${body} mb-3`}>
+                    제출한 코드는 solution.py로 저장되어 아래 테스트 함수로 채점돼요. 비공개 테스트는 마감 후에 결과를 볼 수 있어요.
+                  </p>
+                  {problem.publicTestCode ? (
+                    <CodeBlock code={problem.publicTestCode} />
+                  ) : (
+                    <p className={body}>공개 테스트 코드가 없어요.</p>
+                  )}
+                </section>
+              )}
 
               <MetaStats
                 items={[
@@ -573,7 +592,7 @@ function SubmitView({
                     value: `${problem.memoryLimitMb} MB`,
                   },
                   {
-                    label: "테스트케이스",
+                    label: isPytest ? "테스트 함수" : "테스트케이스",
                     value: `${problem.totalTestcaseCount}개`,
                   },
                 ]}
@@ -703,7 +722,12 @@ function SubmitView({
         </div>
 
         {/* 코드 실행: 공개 테스트케이스로 돌려 본다. 마감 후에도 쓸 수 있다 */}
-        {FEATURES.run && (
+        {FEATURES.run && isPytest && (
+          <p className="m-0 text-[13px] leading-5 text-fg-secondary">
+            이 문제는 코드 실행을 지원하지 않아요. 제출하면 테스트 함수별 결과를 볼 수 있어요.
+          </p>
+        )}
+        {FEATURES.run && !isPytest && (
           <>
             <div className="flex items-center justify-between gap-4">
               <span className="text-[13px] leading-5 text-fg-secondary">

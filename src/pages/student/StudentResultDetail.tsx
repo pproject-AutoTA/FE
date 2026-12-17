@@ -260,11 +260,13 @@ function ResultView({
 
 /** 통과한 케이스 수. 마감 전에는 비공개 케이스를 개수로만 받는다 */
 function countPassed(d: SubmissionDetailData) {
+  // 마감 전(hiddenTotal 있음)에는 비공개 케이스를 개수로만 세고, 응답에 섞여 와도 목록으로는 세지 않는다
+  const cases =
+    d.hiddenTotal !== null ? d.testcases.filter((c) => c.isPublic) : d.testcases;
   return {
     passed:
-      d.testcases.filter((c) => c.verdict === "AC").length +
-      (d.hiddenPassed ?? 0),
-    total: d.testcases.length + (d.hiddenTotal ?? 0),
+      cases.filter((c) => c.verdict === "AC").length + (d.hiddenPassed ?? 0),
+    total: cases.length + (d.hiddenTotal ?? 0),
   };
 }
 
@@ -353,11 +355,17 @@ function Testcases({ detail }: { detail: SubmissionDetailData }) {
   const hiddenCases = detail.testcases.filter((c) => !c.isPublic);
   const { passed, total } = countPassed(detail);
   const hasHiddenCount = detail.hiddenTotal !== null;
+  /** pytest 방식: 입출력 대신 테스트 함수 이름과 실패 메시지를 보여 준다 */
+  const pytest = detail.judgeMode === "PYTEST";
 
   return (
     <Card
       title="테스트케이스 결과"
-      subtitle="공개 케이스는 입출력을 볼 수 있고, 비공개 케이스는 마감 후에 입출력까지 볼 수 있어요."
+      subtitle={
+        pytest
+          ? "공개 케이스는 실패 메시지를 볼 수 있고, 비공개 케이스는 마감 후에 볼 수 있어요."
+          : "공개 케이스는 입출력을 볼 수 있고, 비공개 케이스는 마감 후에 입출력까지 볼 수 있어요."
+      }
       action={
         done && (
           <span className="inline-flex h-8 items-center rounded-full bg-info-bg px-3.5 text-sm font-bold text-info-fg">
@@ -387,18 +395,21 @@ function Testcases({ detail }: { detail: SubmissionDetailData }) {
             <CaseGroup
               name="공개 케이스"
               cases={publicCases}
+              pytest={pytest}
               open={open}
               onToggle={(no) => setOpen(open === no ? null : no)}
             />
           )}
 
-          {hiddenCases.length > 0 && (
+          {/* 마감 전(hasHiddenCount)에는 응답에 비공개 케이스가 들어 있어도 목록으로 그리지 않는다 */}
+          {!hasHiddenCount && hiddenCases.length > 0 && (
             <CaseGroup
               name="비공개 케이스"
               cases={hiddenCases}
+              pytest={pytest}
               open={open}
               // 마감 후에는 서버가 비공개 케이스의 입출력도 내려 준다 (마감 전에는 개수만)
-              reveal={!hasHiddenCount}
+              reveal
               onToggle={(no) => setOpen(open === no ? null : no)}
             />
           )}
@@ -431,12 +442,15 @@ function Testcases({ detail }: { detail: SubmissionDetailData }) {
 function CaseGroup({
   name,
   cases,
+  pytest = false,
   open,
   reveal = false,
   onToggle,
 }: {
   name: string;
   cases: TestcaseResult[];
+  /** true면 입출력 대신 테스트 함수 이름과 실패 메시지를 그린다 (PYTEST 방식) */
+  pytest?: boolean;
   open: number | null;
   /** true면 비공개 케이스도 입출력을 펼쳐 볼 수 있다 (마감 후) */
   reveal?: boolean;
@@ -459,11 +473,24 @@ function CaseGroup({
       {cases.map((c) => (
         <div key={c.no} className="border-t border-border">
           <div className="flex items-center gap-5 px-[18px] py-3">
-            <span className="w-8 text-xs text-fg-secondary">#{c.no}</span>
+            <span
+              className={
+                pytest
+                  ? "min-w-0 max-w-[260px] truncate font-mono text-xs font-medium text-fg"
+                  : "w-8 text-xs text-fg-secondary"
+              }
+              title={pytest ? (c.name ?? undefined) : undefined}
+            >
+              {pytest ? (c.name ?? `#${c.no}`) : `#${c.no}`}
+            </span>
             <VerdictBadge verdict={c.verdict} />
             <span className="text-xs text-fg-secondary">{c.timeMs == null ? "-" : `${c.timeMs} ms`}</span>
             <span className="ml-auto">
-              {c.isPublic || reveal ? (
+              {pytest && !c.actualOutput ? (
+                <span className="pr-8 text-xs text-fg-tertiary">
+                  {c.isPublic || reveal ? "-" : "비공개"}
+                </span>
+              ) : c.isPublic || reveal ? (
                 <button
                   type="button"
                   aria-expanded={open === c.no}
@@ -475,7 +502,13 @@ function CaseGroup({
                   ) : (
                     <Eye size={16} strokeWidth={1.75} aria-hidden />
                   )}
-                  {open === c.no ? "입출력 닫기" : "입출력 보기"}
+                  {pytest
+                    ? open === c.no
+                      ? "실패 메시지 닫기"
+                      : "실패 메시지 보기"
+                    : open === c.no
+                      ? "입출력 닫기"
+                      : "입출력 보기"}
                 </button>
               ) : (
                 <span className="pr-8 text-xs text-fg-tertiary">비공개</span>
@@ -484,20 +517,25 @@ function CaseGroup({
           </div>
           {/* 비공개 케이스는 서버가 입출력을 내려 준 마감 후에만 그린다 */}
           {(c.isPublic || reveal) && open === c.no && (
-            <div className="grid grid-cols-3 gap-3 px-[18px] pb-4">
-              {[
-                ["입력", c.input],
-                ["기대 출력", c.expectedOutput],
-                ["실제 출력", c.actualOutput],
-              ].map(([k, v]) => (
+            <div
+              className={`grid gap-3 px-[18px] pb-4 ${pytest ? "grid-cols-1" : "grid-cols-3"}`}
+            >
+              {(pytest
+                ? [["실패 메시지", c.actualOutput]]
+                : [
+                    ["입력", c.input],
+                    ["기대 출력", c.expectedOutput],
+                    ["실제 출력", c.actualOutput],
+                  ]
+              ).map(([k, v]) => (
                 <div key={k}>
                   <div className="mb-1.5 text-xs font-bold">{k}</div>
                   <pre className="m-0 rounded-lg bg-[#F6F7FA] px-4 py-3 font-mono text-sm leading-6 break-all whitespace-pre-wrap">
                     {v}
                   </pre>
-                  {k === "실제 출력" && (v?.length ?? 0) >= 1000 && (
+                  {(k === "실제 출력" || k === "실패 메시지") && (v?.length ?? 0) >= 1000 && (
                     <p className="m-0 mt-1 text-xs text-fg-secondary">
-                      실제 출력은 앞부분 1KB까지만 보여요.
+                      {k === "실패 메시지" ? "실패 메시지는" : "실제 출력은"} 앞부분 1KB까지만 보여요.
                     </p>
                   )}
                 </div>
