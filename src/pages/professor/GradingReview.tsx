@@ -50,7 +50,8 @@ export function GradingReview() {
   const problemId = selectedProblem?.id;
   const detailResult =
     problemDetails?.problemId === problemId ? problemDetails?.result : undefined;
-  const problem = detailResult && "data" in detailResult ? detailResult.data : undefined;
+  const details = detailResult && "data" in detailResult ? detailResult.data : undefined;
+  const problem = details && { ...details, judgeMode: details.judgeMode ?? selectedProblem?.judgeMode };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -169,7 +170,10 @@ export function GradingReview() {
               value={selectedProblem ? selectedProblemId : ""}
               options={[
                 { value: "", label: "문제 선택" },
-                ...problems.map((item) => ({ value: String(item.id), label: item.title })),
+                ...problems.map((item) => ({
+                  value: String(item.id),
+                  label: item.judgeMode === "PYTEST" ? `${item.title} · pytest` : item.title,
+                })),
               ]}
               onChange={(problemId) =>
                 setParams({

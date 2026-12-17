@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { ApiVerdict, SubmissionApiStatus } from "./types";
+import type { ApiVerdict, ProblemJudgeMode, SubmissionApiStatus } from "./types";
 
 export type AssignmentPolicies = {
   fullscreenRequired: boolean;
@@ -46,6 +46,7 @@ export type CourseAssignment = AssignmentPolicies & {
     id: number;
     title: string;
     resubmitAllowed: boolean;
+    judgeMode?: ProblemJudgeMode;
     testcaseCount: number;
     submittedStudentCount: number | null;
     mySubmission: {

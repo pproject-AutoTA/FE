@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { ApiVerdict, SubmissionApiStatus } from "./types";
+import type { ApiVerdict, ProblemJudgeMode, SubmissionApiStatus } from "./types";
 
 export type SubmissionSuspicionLabel = { code: string; detail: string };
 
@@ -34,14 +34,16 @@ export type ProfessorSubmissionDetail = {
   judgedAt: string | null;
   executionTimeMs: number | null;
   memoryKb: number | null;
+  judgeMode?: ProblemJudgeMode;
   testcases: {
     no: number;
+    name?: string | null;
     isPublic: boolean;
     verdict: string;
-    timeMs: number;
-    input: string;
-    expectedOutput: string;
-    actualOutput: string;
+    timeMs: number | null;
+    input: string | null;
+    expectedOutput: string | null;
+    actualOutput: string | null;
   }[];
   autoScore: number | null;
   finalScore: number | null;

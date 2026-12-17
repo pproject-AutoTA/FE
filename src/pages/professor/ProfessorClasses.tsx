@@ -20,7 +20,6 @@ import {
   PageHeader,
   Pagination,
   Select,
-  Tabs,
   useToast,
 } from "../../components";
 import { ClassAssignmentDetails } from "./ClassAssignmentDetails";
@@ -82,7 +81,6 @@ export function ProfessorClasses() {
   const courseId = searchParams.get("course");
   const legacyIndex = Number(searchParams.get("class") ?? -1);
   const selected = courseId ? classes.findIndex((course) => course.id === courseId) : legacyIndex;
-  const detailTab = searchParams.get("tab") === "students" ? "students" : "assignments";
   const [query, setQuery] = useState("");
   const [assignmentSort, setAssignmentSort] = useState(ASSIGNMENT_SORT_OPTIONS[0].value);
   const [showNew, setShowNew] = useState(false);
@@ -251,8 +249,8 @@ export function ProfessorClasses() {
             title={current ? current.title : "수업 관리"}
             description={
               current
-                ? `${current.term} 수업 정보와 과제·수강생을 확인하세요.`
-                : "내 수업을 선택해 상세 정보와 수강생을 확인하세요."
+                ? `${current.term} 수업 정보와 과제 목록을 확인하세요.`
+                : "내 수업을 선택해 상세 정보와 과제를 확인하세요."
             }
             actions={
               current ? (
@@ -365,133 +363,111 @@ export function ProfessorClasses() {
                 </p>
               </Card>
 
-              <Tabs
-                variant="line"
-                active={detailTab}
-                onChange={(tab) => setSearchParams({ course: current.id, tab }, { replace: true })}
-                items={[
-                  {
-                    value: "assignments",
-                    label: "과제",
-                    count: assignmentsLoading || assignmentsError ? undefined : assignments.length,
-                  },
-                  { value: "students", label: "수강생", count: current.count },
-                ]}
-              />
-
-              {detailTab === "assignments" && (
-                <div className="self-end w-52">
-                  <Select
-                    label="과제 정렬"
-                    value={assignmentSort}
-                    onChange={setAssignmentSort}
-                    options={ASSIGNMENT_SORT_OPTIONS}
-                  />
-                </div>
-              )}
-              {detailTab === "assignments" ? (
-                <Card
-                  padding="table"
-                  title="과제 목록"
-                  subtitle="과제를 선택하면 상세 정보와 제출 현황을 볼 수 있어요."
-                  action={
+              <div className="self-end w-52">
+                <Select
+                  label="과제 정렬"
+                  value={assignmentSort}
+                  onChange={setAssignmentSort}
+                  options={ASSIGNMENT_SORT_OPTIONS}
+                />
+              </div>
+              <Card
+                padding="table"
+                title="과제 목록"
+                subtitle="과제를 선택하면 상세 정보와 제출 현황을 볼 수 있어요."
+                action={
+                  <Button
+                    size="sm"
+                    icon={<Plus size={24} strokeWidth={1.75} />}
+                    disabled={numericCourseId === undefined}
+                    onClick={() => {
+                      setAssignmentTitle("");
+                      setAssignmentDueAt("");
+                      setAssignmentPolicies(DEFAULT_ASSIGNMENT_POLICIES);
+                      setAssignmentCreationError("");
+                      setShowAssignmentCreation(true);
+                    }}
+                  >
+                    과제 등록
+                  </Button>
+                }
+              >
+                {assignmentsLoading ? (
+                  <p role="status" className="px-5 py-4 text-sm text-fg-secondary">
+                    과제 목록을 불러오는 중이에요.
+                  </p>
+                ) : assignmentsError ? (
+                  <div className="flex flex-col items-start gap-3 px-5 py-4">
+                    <ErrorMessage>{assignmentsError}</ErrorMessage>
                     <Button
-                      size="sm"
-                      icon={<Plus size={24} strokeWidth={1.75} />}
-                      disabled={numericCourseId === undefined}
-                      onClick={() => {
-                        setAssignmentTitle("");
-                        setAssignmentDueAt("");
-                        setAssignmentPolicies(DEFAULT_ASSIGNMENT_POLICIES);
-                        setAssignmentCreationError("");
-                        setShowAssignmentCreation(true);
-                      }}
+                      variant="secondary"
+                      onClick={() => setAssignmentAttempt((attempt) => attempt + 1)}
                     >
-                      과제 등록
+                      다시 시도
                     </Button>
-                  }
-                >
-                  {assignmentsLoading ? (
-                    <p role="status" className="px-5 py-4 text-sm text-fg-secondary">
-                      과제 목록을 불러오는 중이에요.
-                    </p>
-                  ) : assignmentsError ? (
-                    <div className="flex flex-col items-start gap-3 px-5 py-4">
-                      <ErrorMessage>{assignmentsError}</ErrorMessage>
-                      <Button
-                        variant="secondary"
-                        onClick={() => setAssignmentAttempt((attempt) => attempt + 1)}
-                      >
-                        다시 시도
-                      </Button>
-                    </div>
-                  ) : (
-                    <DataTable
-                      horizontalScroll
-                      keyboardNavigation
-                      rows={assignmentPager.items}
-                      rowKey={(item) => item.id}
-                      empty={
-                        <EmptyState
-                          title="등록된 과제가 없어요"
-                          description="과제 등록 버튼으로 첫 과제를 만들어 보세요."
-                        />
-                      }
-                      onRowClick={(assignment) =>
-                        setSearchParams({ course: current.id, assignmentId: String(assignment.id) })
-                      }
-                      columns={[
-                        {
-                          key: "title",
-                          header: "과제",
-                          render: (item) => <strong className="text-fg">{item.title}</strong>,
+                  </div>
+                ) : (
+                  <DataTable
+                    horizontalScroll
+                    keyboardNavigation
+                    rows={assignmentPager.items}
+                    rowKey={(item) => item.id}
+                    empty={
+                      <EmptyState
+                        title="등록된 과제가 없어요"
+                        description="과제 등록 버튼으로 첫 과제를 만들어 보세요."
+                      />
+                    }
+                    onRowClick={(assignment) =>
+                      setSearchParams({ course: current.id, assignmentId: String(assignment.id) })
+                    }
+                    columns={[
+                      {
+                        key: "title",
+                        header: "과제",
+                        render: (item) => <strong className="text-fg">{item.title}</strong>,
+                      },
+                      {
+                        key: "deadline",
+                        header: "마감",
+                        render: (item) => formatAssignmentDeadline(item.deadline, now),
+                      },
+                      {
+                        key: "submitted",
+                        header: "제출 수",
+                        render: (item) => {
+                          const api = apiAssignments.find((record) => record.id === item.id);
+                          if (!api) return "집계 없음";
+                          if (!api.problems.length) return "집계 없음";
+                          return api.problems.map((problem) => (
+                            <div key={problem.id}>
+                              {api.problems.length > 1 && <span>{problem.title} · </span>}
+                              {problem.submittedStudentCount ?? "–"} / {api.studentCount ?? "–"}
+                            </div>
+                          ));
                         },
-                        {
-                          key: "deadline",
-                          header: "마감",
-                          render: (item) => formatAssignmentDeadline(item.deadline, now),
-                        },
-                        {
-                          key: "submitted",
-                          header: "제출 수",
-                          render: (item) => {
-                            const api = apiAssignments.find((record) => record.id === item.id);
-                            if (!api) return "집계 없음";
-                            if (!api.problems.length) return "집계 없음";
-                            return api.problems.map((problem) => (
-                              <div key={problem.id}>
-                                {api.problems.length > 1 && <span>{problem.title} · </span>}
-                                {problem.submittedStudentCount ?? "–"} / {api.studentCount ?? "–"}
-                              </div>
-                            ));
-                          },
-                        },
-                        {
-                          key: "status",
-                          header: "상태",
-                          render: (item) => (
-                            <Badge tone={STATUS_TONE[item.status]}>
-                              {ASSIGNMENT_STATUS_LABEL[item.status]}
-                            </Badge>
-                          ),
-                        },
-                      ]}
-                    />
-                  )}
-                  {assignmentPager.show && (
-                    <Pagination
-                      page={assignmentPager.page}
-                      pageCount={assignmentPager.pageCount}
-                      onChange={assignmentPager.setPage}
-                      summary={assignmentPager.summary}
-                    />
-                  )}
-                </Card>
-              ) : (
-                <Card title="수강생 목록" action={<Badge tone="info">총 {current.count}명</Badge>}>
-                  <EmptyState title="수강생 명단을 제공하지 않아요" />
-                </Card>
-              )}
+                      },
+                      {
+                        key: "status",
+                        header: "상태",
+                        render: (item) => (
+                          <Badge tone={STATUS_TONE[item.status]}>
+                            {ASSIGNMENT_STATUS_LABEL[item.status]}
+                          </Badge>
+                        ),
+                      },
+                    ]}
+                  />
+                )}
+                {assignmentPager.show && (
+                  <Pagination
+                    page={assignmentPager.page}
+                    pageCount={assignmentPager.pageCount}
+                    onChange={assignmentPager.setPage}
+                    summary={assignmentPager.summary}
+                  />
+                )}
+              </Card>
             </>
           )}
         </>

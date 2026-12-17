@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { errorMessage } from "../../api/client";
+import type { CourseAssignment } from "../../api/professorCourseAssignmentsApi";
 import { ROUTES } from "../../routes";
 import { Badge, Button, Card, EmptyState, ErrorMessage, PageHeader, Select } from "../../components";
 import { ProfessorTestcases } from "./GradingReviewView";
@@ -55,7 +56,7 @@ export function ClassAssignmentDetails({
 }: {
   assignment?: AssignmentView;
   listPath: string;
-  problems?: { id: number; title: string }[];
+  problems?: Pick<CourseAssignment["problems"][number], "id" | "title" | "judgeMode" | "testcaseCount">[];
   initialProblemId?: number;
   problemRegistrationPath?: string;
 }) {
@@ -91,7 +92,7 @@ export function ClassAssignmentDetails({
   const loading = problemId !== undefined && !result;
   const error = result && "error" in result ? result.error : undefined;
   const details = result && "data" in result ? result.data : undefined;
-  const problem = details;
+  const problem = details && { ...details, judgeMode: details.judgeMode ?? selectedProblem?.judgeMode };
   const reviewPath = assignment?.classId
     ? ROUTES.professorReview + "?" + new URLSearchParams({
         course: assignment.classId,
@@ -187,6 +188,9 @@ export function ClassAssignmentDetails({
               <Fact label="재제출" value={problem.resubmitAllowed ? "허용" : "허용 안 함"} />
               <Fact label="문제 상태" value={ASSIGNMENT_STATUS_LABEL[assignment.status]} />
               <Fact label="채점 방식" value={problem.judgeMode === "PYTEST" ? "pytest" : "입출력 비교"} />
+              {problem.judgeMode === "PYTEST" && (
+                <Fact label="테스트 함수 수" value={`${selectedProblem?.testcaseCount ?? problem.testcases.length}개`} />
+              )}
             </dl>
           </Card>
           <ProfessorTestcases problem={problem} />

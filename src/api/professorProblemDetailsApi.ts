@@ -16,7 +16,7 @@ export type ProfessorProblemDetails = AssignmentPolicies & {
   memoryLimitMb: number;
   resubmitAllowed: boolean;
   dueAt: string;
-  judgeMode: ProblemJudgeMode;
+  judgeMode?: ProblemJudgeMode;
   publicTestCode: string | null;
   hiddenTestCode: string | null;
   testcases: {

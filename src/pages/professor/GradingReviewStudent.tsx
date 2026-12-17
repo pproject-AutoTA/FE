@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage } from "../../api/client";
 import { parseAssignmentDueAt } from "../../api/professorCourseAssignmentsApi";
+import type { ProfessorProblemDetails } from "../../api/professorProblemDetailsApi";
 import type { ProfessorSubmissionDetail } from "../../api/professorSubmissionsApi";
 import {
   Badge,
@@ -367,11 +368,13 @@ export function ReviewStudentPanels({
   student,
   details,
   dueAt,
+  problem,
   actions,
 }: {
   student?: ReviewStudent;
   details?: ReviewStudentDetails;
   dueAt?: string;
+  problem?: Pick<ProfessorProblemDetails, "judgeMode" | "testcases">;
   actions?: ScoreActions;
 }) {
   const latest = student?.latestSubmission;
@@ -379,6 +382,7 @@ export function ReviewStudentPanels({
   const submission =
     latestId != null && details?.submission?.status === "ready" &&
     details.submission.data?.id === latestId ? details.submission.data : undefined;
+  const pytest = (submission?.judgeMode ?? problem?.judgeMode) === "PYTEST";
   const away = details?.away?.status === "ready" ? details.away.data : undefined;
   const process =
     latestId != null && details?.process?.status === "ready" &&
@@ -426,37 +430,54 @@ export function ReviewStudentPanels({
             <h3 className="m-0 text-base font-bold text-fg">테스트케이스 결과</h3>
             {submission.testcases.length > 0 ? (
               <ul className="m-0 grid list-none gap-2 p-0">
-                {submission.testcases.map((testcase) => (
-                  <li key={testcase.no}>
-                    <details className="rounded-lg border border-border px-3 py-2">
-                      <summary className="cursor-pointer text-sm text-fg">
-                        <span className="ml-1 mr-2 font-bold">{testcase.no}번</span>
-                        <Badge tone={testcase.verdict === "AC" ? "success" : "danger"}>
-                          {testcase.verdict === "AC" ? "통과" : `실패 (${testcase.verdict})`}
-                        </Badge>
-                        <span className="ml-2 text-fg-secondary">
-                          {testcase.isPublic ? "공개" : "비공개"} · {formatValue(testcase.timeMs, " ms")}
-                        </span>
-                      </summary>
-                      <dl className="m-0 mt-3 grid gap-3">
-                        {[
-                          ["입력", testcase.input],
-                          ["기대 출력", testcase.expectedOutput],
-                          ["실제 출력", testcase.actualOutput],
-                        ].map(([label, value]) => (
-                          <div key={label} className="min-w-0 rounded-lg bg-bg p-3">
-                            <dt className="text-sm font-bold text-fg">{label}</dt>
-                            <dd className="m-0 mt-1">
-                              <pre className="m-0 overflow-auto whitespace-pre-wrap break-words text-sm text-fg-secondary">
-                                {value}
-                              </pre>
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                  </li>
-                ))}
+                {submission.testcases.map((testcase) => {
+                  const name = pytest ? testcase.name ?? problem?.testcases.find(
+                    ({ no, isPublic }) => no === testcase.no && isPublic === testcase.isPublic,
+                  )?.name : undefined;
+                  const fields = pytest
+                    ? testcase.verdict !== "AC" && testcase.actualOutput
+                      ? [["실패 메시지", testcase.actualOutput]]
+                      : []
+                    : [
+                        ["입력", testcase.input],
+                        ["기대 출력", testcase.expectedOutput],
+                        ["실제 출력", testcase.actualOutput],
+                      ];
+                  const row = (
+                    <>
+                      <span className="ml-1 mr-2 font-bold [overflow-wrap:anywhere]">{name || `${testcase.no}번`}</span>
+                      <Badge tone={testcase.verdict === "AC" ? "success" : "danger"}>
+                        {testcase.verdict === "AC" ? "통과" : `실패 (${testcase.verdict})`}
+                      </Badge>
+                      <span className="ml-2 text-fg-secondary">
+                        {testcase.isPublic ? "공개" : "비공개"} · {formatValue(testcase.timeMs, " ms")}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={`${testcase.isPublic}:${testcase.no}`} className="rounded-lg border border-border px-3 py-2">
+                      {fields.length === 0 ? (
+                        <div className="text-sm text-fg">{row}</div>
+                      ) : (
+                        <details>
+                          <summary className="cursor-pointer text-sm text-fg">{row}</summary>
+                          <dl className="m-0 mt-3 grid gap-3">
+                            {fields.map(([label, value]) => (
+                              <div key={label} className="min-w-0 rounded-lg bg-bg p-3">
+                                <dt className="text-sm font-bold text-fg">{label}</dt>
+                                <dd className="m-0 mt-1">
+                                  <pre className="m-0 overflow-auto whitespace-pre-wrap break-words text-sm text-fg-secondary">
+                                    {value}
+                                  </pre>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <SectionMessage empty="표시할 테스트케이스 결과가 없어요." />

@@ -130,6 +130,7 @@ function ReviewWorkspace({
         student={student}
         details={student && studentDetails?.[student.id]}
         dueAt={problem?.dueAt}
+        problem={problem}
         actions={{ adjust: onAdjustScore, saving: savingScore }}
       />
     </div>

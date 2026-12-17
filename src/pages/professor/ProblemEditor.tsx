@@ -1,7 +1,7 @@
 import { ROUTES } from "../../routes";
 import { readResourceDefaults } from "../../resourcePolicy";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, FlaskConical, Plus, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BookOpen, FlaskConical, Plus, ShieldCheck, Upload } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ProfessorLayout,
@@ -9,6 +9,7 @@ import {
   Banner,
   Button,
   Card,
+  CodeEditor,
   ConfirmModal,
   EmptyState,
   ErrorMessage,
@@ -36,11 +37,13 @@ import { fetchJudgePackages, type JudgePackages } from "../../api/judgePackagesA
 import { fetchMyCourses, type Course } from "../../api/professorCoursesApi";
 import { fetchCourseAssignments, type CourseAssignment } from "../../api/professorCourseAssignmentsApi";
 import {
+  PYTEST_FILE_LIMIT_BYTES,
+  PYTEST_MINIMUM_LIMITS,
   registerProfessorProblem,
   validateProblemRegistration,
   type RegisterProblemBody,
 } from "../../api/professorProblemRegistrationApi";
-import type { ProblemJudgeMode } from "../../api/types";
+import type { FieldError, ProblemJudgeMode } from "../../api/types";
 
 const STEPS = [
   { title: "문제 입력", description: "문제와 실행 조건", icon: BookOpen },
@@ -53,8 +56,14 @@ const STEP_DESCRIPTION = [
   "과제의 제출 정책을 확인하고 문제의 재제출 여부를 설정하세요.",
 ];
 
+type PytestCodeField = "publicTestCode" | "hiddenTestCode";
+
+function isPytestCodeField(field: string) {
+  return field === "publicTestCode" || field === "hiddenTestCode";
+}
+
 function testConfigurationField(field: string) {
-  return field.startsWith("testcases") || field === "publicTestCode" || field === "hiddenTestCode";
+  return field.startsWith("testcases") || isPytestCodeField(field);
 }
 
 export function ProblemEditor() {
@@ -95,6 +104,73 @@ function PolicyRow({
   );
 }
 
+function PytestFileDropZone({
+  label,
+  disabled,
+  onFiles,
+}: {
+  label: string;
+  disabled: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3 ${
+        dragging && !disabled ? "border-blue-600 bg-info-bg" : "border-border bg-bg"
+      }`}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = disabled ? "none" : "copy";
+        if (!disabled) setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+        setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(false);
+        if (!disabled) onFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
+      <Upload size={20} className="shrink-0 text-blue-600" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="m-0 text-sm font-semibold text-fg">
+          {dragging && !disabled ? "여기에 놓아 파일 불러오기" : ".py 파일을 끌어다 놓으세요"}
+        </p>
+        <p className="m-0 text-xs text-fg-secondary">UTF-8 · 최대 64KB · 파일 1개</p>
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        aria-label={`${label} 테스트 파일 선택`}
+        disabled={disabled}
+        onClick={() => inputRef.current?.click()}
+      >
+        파일 선택
+      </Button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".py"
+        hidden
+        disabled={disabled}
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          if (files.length > 0) onFiles(files);
+        }}
+      />
+    </div>
+  );
+}
+
 function ProblemEditorForm({
   problemKey,
   editStep,
@@ -122,19 +198,31 @@ function ProblemEditorForm({
   const linkedCourseId = original ? original.classId : courseId;
   const returnPath =
     !editingAssignment && linkedCourseId
-      ? `${ROUTES.professorClasses}?course=${encodeURIComponent(linkedCourseId)}&tab=assignments`
+      ? `${ROUTES.professorClasses}?course=${encodeURIComponent(linkedCourseId)}`
       : ROUTES.professorProblems;
   const [title, setTitle] = useState(original?.title ?? "");
   const [description, setDescription] = useState(original?.description ?? "");
   const [inputFormat, setInputFormat] = useState(original?.inputFormat ?? "");
   const [outputFormat, setOutputFormat] = useState(original?.outputFormat ?? "");
-  const [resourceDefaults] = useState(readResourceDefaults);
-  const [timeLimit, setTimeLimit] = useState(
-    original?.timeLimit ?? String(resourceDefaults.timeSeconds),
-  );
-  const [memoryLimit, setMemoryLimit] = useState(
-    original?.memoryLimit ?? String(resourceDefaults.memoryMb),
-  );
+  const [judgeMode, setJudgeMode] = useState<ProblemJudgeMode>(original?.judgeMode ?? "STDIO");
+  const [resourceLimits, setResourceLimits] = useState(() => {
+    const defaults = readResourceDefaults();
+    const limits = {
+      STDIO: { timeLimit: String(defaults.timeSeconds), memoryLimit: String(defaults.memoryMb) },
+      PYTEST: {
+        timeLimit: String(PYTEST_MINIMUM_LIMITS.timeLimitMs / 1000),
+        memoryLimit: String(PYTEST_MINIMUM_LIMITS.memoryLimitMb),
+      },
+    };
+    if (original) {
+      limits[original.judgeMode ?? "STDIO"] = {
+        timeLimit: original.timeLimit,
+        memoryLimit: original.memoryLimit,
+      };
+    }
+    return limits;
+  });
+  const { timeLimit, memoryLimit } = resourceLimits[judgeMode];
   const [resubmission, setResubmission] = useState(original?.resubmission ?? true);
   const [trackLeave, setTrackLeave] = useState(original?.trackLeave ?? false);
   const [inspectionPolicy, setInspectionPolicy] = useState<InspectionPolicy>(
@@ -146,7 +234,6 @@ function ProblemEditorForm({
     },
   );
   const [step, setStep] = useState(editStep);
-  const [judgeMode, setJudgeMode] = useState<ProblemJudgeMode>(original?.judgeMode ?? "STDIO");
   const [publicTestCode, setPublicTestCode] = useState(original?.publicTestCode ?? "");
   const [hiddenTestCode, setHiddenTestCode] = useState(original?.hiddenTestCode ?? "");
   const [testCases, setTestCases] = useState<TestCase[]>(original?.testCases ?? []);
@@ -156,6 +243,7 @@ function ProblemEditorForm({
   const [saved, setSaved] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const registering = !editingAssignment && !problemKey;
+  const registeringPytest = registering && judgeMode === "PYTEST";
   const [courses, setCourses] = useState<Course[]>([]);
   const [targetCourse, setTargetCourse] = useState(linkedCourseId ?? "");
   const [targetAssignment, setTargetAssignment] = useState(assignmentId ?? "");
@@ -163,6 +251,8 @@ function ProblemEditorForm({
   const [coursesError, setCoursesError] = useState("");
   const [assignmentsError, setAssignmentsError] = useState("");
   const [registrationError, setRegistrationError] = useState("");
+  const [testCodeErrors, setTestCodeErrors] = useState<FieldError[]>([]);
+  const [readingPytestFile, setReadingPytestFile] = useState<PytestCodeField | null>(null);
   const [judgeEnvironment, setJudgeEnvironment] = useState<
     { data: JudgePackages } | { error: string }
   >();
@@ -219,8 +309,43 @@ function ProblemEditorForm({
   const selectedAssignment = assignments.find((item) => String(item.id) === targetAssignment);
   const registrationClosed = isAssignmentClosed(selectedAssignment?.dueAt, now);
   const closedAssignmentMessage = "마감된 과제에는 문제를 등록할 수 없어요.";
+  const navigationLocked = saved || submitting || readingPytestFile !== null;
+
+  function updatePytestCode(field: PytestCodeField, code: string) {
+    if (field === "publicTestCode") setPublicTestCode(code);
+    else setHiddenTestCode(code);
+    setTestCodeErrors((errors) => errors.filter((error) => error.field !== field));
+  }
+
+  async function loadPytestFile(field: PytestCodeField, files: File[]) {
+    const [file] = files;
+    if (!file || navigationLocked) return;
+    setReadingPytestFile(field);
+    try {
+      if (files.length > 1) throw new Error("테스트 파일은 한 개씩 불러와 주세요.");
+      if (!/\.py$/i.test(file.name)) throw new Error(".py 파일을 선택해 주세요.");
+      if (file.size > PYTEST_FILE_LIMIT_BYTES) throw new Error("파일은 64KB 이하여야 해요.");
+
+      const bytes = await file.arrayBuffer();
+      const code = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      updatePytestCode(field, code);
+    } catch (error) {
+      const reason = error instanceof TypeError || error instanceof DOMException
+        ? "파일을 읽지 못했어요. UTF-8로 저장한 .py 파일을 선택해 주세요."
+        : errorMessage(error, "테스트 파일을 불러오지 못했어요.");
+      setTestCodeErrors((errors) => [
+        ...errors.filter((item) => item.field !== field),
+        { field, rejectedValue: null, reason },
+      ]);
+    } finally {
+      setReadingPytestFile(null);
+    }
+  }
+
   const prepareRegistration = () => {
+    if (readingPytestFile) return;
     setRegistrationError("");
+    setTestCodeErrors([]);
     if (!selectedAssignment) {
       setRegistrationError("문제를 등록할 과제를 선택해주세요.");
       setStep(0);
@@ -251,9 +376,15 @@ function ProblemEditorForm({
         })),
       }),
     };
-    const [error] = validateProblemRegistration(body);
+    const errors = validateProblemRegistration(body);
+    const [error] = errors;
     if (error) {
-      setRegistrationError(error.reason);
+      if (body.judgeMode === "PYTEST") {
+        setTestCodeErrors(errors.filter(({ field }) => isPytestCodeField(field)));
+      }
+      if (body.judgeMode !== "PYTEST" || !isPytestCodeField(error.field)) {
+        setRegistrationError(error.reason);
+      }
       setStep(testConfigurationField(error.field) ? 1 : 0);
       return;
     }
@@ -282,8 +413,13 @@ function ProblemEditorForm({
       navigate(`${ROUTES.professorClasses}?${params}`, { replace: true });
     } catch (error) {
       const fields = error instanceof ApiError ? error.errors : null;
+      const isInlineError = ({ field }: FieldError) =>
+        pendingRegistration.judgeMode === "PYTEST" && isPytestCodeField(field);
+      setTestCodeErrors(fields?.filter(isInlineError) ?? []);
       setRegistrationError(
-        fields?.length ? fields.map(({ reason }) => reason).join(" ") : errorMessage(error),
+        fields?.length
+          ? fields.filter((field) => !isInlineError(field)).map(({ reason }) => reason).join(" ")
+          : errorMessage(error),
       );
       if (fields?.some(({ field }) => testConfigurationField(field))) setStep(1);
       else if (fields?.some(({ field }) => field === "judgeMode")) setStep(0);
@@ -422,7 +558,7 @@ function ProblemEditorForm({
         current={step}
         label={editingAssignment ? "문제 수정 단계" : "문제 등록 단계"}
         onChange={setStep}
-        disabled={saved}
+        disabled={navigationLocked}
       />
 
       {step === 0 && (
@@ -520,6 +656,7 @@ function ProblemEditorForm({
                 onChange={(value) => {
                   setJudgeMode(value === "PYTEST" ? "PYTEST" : "STDIO");
                   setRegistrationError("");
+                  setTestCodeErrors([]);
                 }}
               />
               <div className="flex items-center justify-between gap-4 rounded-[14px] border border-border bg-th-bg px-6 py-[18px]">
@@ -572,19 +709,33 @@ function ProblemEditorForm({
                 <FormField
                   label="시간 제한 (초)"
                   type="number"
-                  min={registering ? "0.1" : "1"}
+                  min={registeringPytest ? PYTEST_MINIMUM_LIMITS.timeLimitMs / 1000 : registering ? 0.1 : 1}
                   max={registering ? "10" : undefined}
                   step={registering ? "0.001" : undefined}
                   value={timeLimit}
-                  onChange={(e) => setTimeLimit(e.target.value)}
+                  help={registeringPytest ? `최소 ${PYTEST_MINIMUM_LIMITS.timeLimitMs / 1000}초` : undefined}
+                  onChange={(e) => {
+                    const value = e.currentTarget.value;
+                    setResourceLimits((limits) => ({
+                      ...limits,
+                      [judgeMode]: { ...limits[judgeMode], timeLimit: value },
+                    }));
+                  }}
                 />
                 <FormField
                   label="메모리 제한 (MB)"
                   type="number"
-                  min={registering ? "32" : "16"}
+                  min={registeringPytest ? PYTEST_MINIMUM_LIMITS.memoryLimitMb : registering ? 32 : 16}
                   max={registering ? "512" : undefined}
                   value={memoryLimit}
-                  onChange={(e) => setMemoryLimit(e.target.value)}
+                  help={registeringPytest ? `최소 ${PYTEST_MINIMUM_LIMITS.memoryLimitMb}MB` : undefined}
+                  onChange={(e) => {
+                    const value = e.currentTarget.value;
+                    setResourceLimits((limits) => ({
+                      ...limits,
+                      [judgeMode]: { ...limits[judgeMode], memoryLimit: value },
+                    }));
+                  }}
                 />
               </div>
             </div>
@@ -601,21 +752,35 @@ function ProblemEditorForm({
             학생 함수는 <code>from solution import ...</code>로 가져오세요. 클래스 테스트와{" "}
             <code>parametrize</code>는 지원하지 않아요.
           </p>
-          <div className="grid gap-5 [&_textarea]:font-mono">
-            <FormField
-              label="공개 테스트 코드"
-              multiline
-              spellCheck={false}
-              value={publicTestCode}
-              onChange={(event) => setPublicTestCode(event.currentTarget.value)}
-            />
-            <FormField
-              label="비공개 테스트 코드"
-              multiline
-              spellCheck={false}
-              value={hiddenTestCode}
-              onChange={(event) => setHiddenTestCode(event.currentTarget.value)}
-            />
+          <div className="grid gap-6">
+            {([
+              ["publicTestCode", "공개", "test_public.py", publicTestCode],
+              ["hiddenTestCode", "비공개", "test_hidden.py", hiddenTestCode],
+            ] as const).map(([field, label, filename, code]) => {
+              const error = testCodeErrors.find((item) => item.field === field)?.reason;
+              return (
+                <section key={field} className="grid min-w-0 gap-3">
+                  <h3 className="m-0 text-base font-bold text-fg">{label} 테스트 코드</h3>
+                  <PytestFileDropZone
+                    label={label}
+                    disabled={navigationLocked}
+                    onFiles={(files) => void loadPytestFile(field, files)}
+                  />
+                  {readingPytestFile === field && <p role="status" className="m-0 text-sm">파일을 불러오는 중이에요.</p>}
+                  {error && <ErrorMessage>{error}</ErrorMessage>}
+                  <CodeEditor
+                    compact
+                    ariaLabel={`${label} 테스트 코드 입력`}
+                    filename={filename}
+                    language="Python"
+                    visibleLines={15}
+                    value={code}
+                    readOnly={saved || submitting || readingPytestFile === field}
+                    onChange={(value) => updatePytestCode(field, value)}
+                  />
+                </section>
+              );
+            })}
           </div>
         </Card>
       )}
@@ -744,26 +909,26 @@ function ProblemEditorForm({
 
       <div className="flex justify-end gap-3">
         {step > 0 && (
-          <Button variant="secondary" disabled={saved} onClick={() => setStep(step - 1)}>
+          <Button variant="secondary" disabled={navigationLocked} onClick={() => setStep(step - 1)}>
             이전
           </Button>
         )}
         {step < STEPS.length - 1 && (
           <Button
             variant={editingAssignment ? "secondary" : "primary"}
-            disabled={saved}
+            disabled={navigationLocked}
             onClick={nextStep}
           >
             다음
           </Button>
         )}
         {editingAssignment ? (
-          <Button disabled={saved} onClick={saveChanges}>
+          <Button disabled={navigationLocked} onClick={saveChanges}>
             변경사항 저장
           </Button>
         ) : (
           step === STEPS.length - 1 && !registrationClosed && (
-            <Button disabled={saved} onClick={prepareRegistration}>
+            <Button disabled={navigationLocked} onClick={prepareRegistration}>
               문제 등록
             </Button>
           )
